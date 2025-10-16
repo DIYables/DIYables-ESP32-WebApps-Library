@@ -1,0 +1,13 @@
+#######################################
+# DIYables ESP32 WebApps Library Keywords
+#######################################
+
+
+# Platform-specific Classes
+ESP32ServerFactory	KEYWORD1
+ESP32NetworkProvider	KEYWORD1
+ESP32WebServer	KEYWORD1
+ESP32WebSocket	KEYWORD1
+ESP32WebClient	KEYWORD1
+ESP32WebSocketServer	KEYWORD1
+
