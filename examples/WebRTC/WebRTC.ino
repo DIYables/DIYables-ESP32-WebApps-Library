@@ -3,22 +3,42 @@
  * 
  * This example demonstrates the Web RTC feature:
  * - Real-time clock display for both ESP32 and client device
- * - One-click time synchronization from web browser to Arduino
+ * - One-click time synchronization from web browser to ESP32
  * - Hardware RTC integration for persistent timekeeping
  * - Visual time difference monitoring
  * 
- * Hardware: ESP32 Boards
+ * Hardware Required:
+ * - ESP32 development board
+ * - DS3231 RTC module (connected via I2C)
+ * 
+ * Required Libraries:
+ * - RTClib library (install via Library Manager)
  * 
  * Setup:
- * 1. Update WiFi credentials below
- * 2. Upload the sketch to your Arduino
- * 3. Open Serial Monitor to see the IP address
- * 4. Navigate to http://[IP_ADDRESS]/web-rtc
+ * 1. Connect DS3231 RTC module to ESP32 I2C pins (SDA/SCL)
+ * 2. Install RTClib library in Arduino IDE
+ * 3. Update WiFi credentials below
+ * 4. Upload the sketch to your ESP32
+ * 5. Open Serial Monitor to see the IP address
+ * 6. Navigate to http://[IP_ADDRESS]/web-rtc
  */
 
 #include <DIYables_ESP32_Platform.h>
 #include <DIYablesWebApps.h>
-#include "RTC.h"
+#include <RTClib.h>
+
+// RTC object
+RTC_DS3231 rtc;
+
+char daysOfWeek[7][12] = {
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday"
+};
 
 // WiFi credentials - UPDATE THESE WITH YOUR NETWORK
 const char WIFI_SSID[] = "YOUR_WIFI_SSID";
@@ -37,40 +57,42 @@ void setup() {
   Serial.println("DIYables ESP32 WebApp - Web RTC Example");
 
   // Initialize RTC
-  RTC.begin();
+  if (!rtc.begin()) {
+    Serial.println("RTC module is NOT found");
+    Serial.flush();
+    while (1);
+  }
 
-  // Check if RTC is running and set initial time if needed
-  RTCTime savedTime;
-  RTC.getTime(savedTime);
-
-  if (!RTC.isRunning() || savedTime.getYear() == 2000) {
-    Serial.println("RTC is NOT running, setting initial time...");
-    // Set a default time - you can modify this to match current time
-    RTCTime startTime(28, Month::AUGUST, 2025, 12, 0, 0, DayOfWeek::THURSDAY, SaveLight::SAVING_TIME_ACTIVE);
-    RTC.setTime(startTime);
-    Serial.println("RTC initialized with default time");
-  } else {
-    Serial.println("RTC is already running");
+  // Check if RTC lost power and if so, set the time
+  if (rtc.lostPower()) {
+    Serial.println("RTC lost power, setting time!");
+    // When time needs to be set on a new device, or after a power loss, the
+    // following line sets the RTC to the date & time this sketch was compiled
+    rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
+    // This line sets the RTC with an explicit date & time, for example to set
+    // January 21, 2021 at 3am you would call:
+    // rtc.adjust(DateTime(2021, 1, 21, 3, 0, 0));
   }
 
   // Print initial RTC time
-  RTCTime initialTime;
-  RTC.getTime(initialTime);
+  DateTime initialTime = rtc.now();
   Serial.print("Initial RTC Time: ");
-  Serial.print(initialTime.getYear());
+  Serial.print(initialTime.year(), DEC);
   Serial.print("/");
-  Serial.print(Month2int(initialTime.getMonth()));
+  Serial.print(initialTime.month(), DEC);
   Serial.print("/");
-  Serial.print(initialTime.getDayOfMonth());
-  Serial.print(" - ");
-  if (initialTime.getHour() < 10) Serial.print("0");
-  Serial.print(initialTime.getHour());
+  Serial.print(initialTime.day(), DEC);
+  Serial.print(" (");
+  Serial.print(daysOfWeek[initialTime.dayOfTheWeek()]);
+  Serial.print(") ");
+  if (initialTime.hour() < 10) Serial.print("0");
+  Serial.print(initialTime.hour(), DEC);
   Serial.print(":");
-  if (initialTime.getMinutes() < 10) Serial.print("0");
-  Serial.print(initialTime.getMinutes());
+  if (initialTime.minute() < 10) Serial.print("0");
+  Serial.print(initialTime.minute(), DEC);
   Serial.print(":");
-  if (initialTime.getSeconds() < 10) Serial.print("0");
-  Serial.print(initialTime.getSeconds());
+  if (initialTime.second() < 10) Serial.print("0");
+  Serial.print(initialTime.second(), DEC);
   Serial.println();
 
   // Add pages to server
@@ -105,28 +127,31 @@ void loop() {
     lastUpdate = millis();
 
     // Get current RTC time
-    RTCTime currentTime;
-    RTC.getTime(currentTime);
+    DateTime currentTime = rtc.now();
 
     // Send time to web clients in human readable format
-    webRTCPage.sendTimeToWeb(currentTime.getYear(), Month2int(currentTime.getMonth()),
-                             currentTime.getDayOfMonth(), currentTime.getHour(),
-                             currentTime.getMinutes(), currentTime.getSeconds());  // Print time to Serial Monitor
+    webRTCPage.sendTimeToWeb(currentTime.year(), currentTime.month(),
+                             currentTime.day(), currentTime.hour(),
+                             currentTime.minute(), currentTime.second());
+    
+    // Print time to Serial Monitor
     Serial.print("RTC Time: ");
-    Serial.print(currentTime.getYear());
+    Serial.print(currentTime.year(), DEC);
     Serial.print("/");
-    Serial.print(Month2int(currentTime.getMonth()));
+    Serial.print(currentTime.month(), DEC);
     Serial.print("/");
-    Serial.print(currentTime.getDayOfMonth());
-    Serial.print(" - ");
-    if (currentTime.getHour() < 10) Serial.print("0");
-    Serial.print(currentTime.getHour());
+    Serial.print(currentTime.day(), DEC);
+    Serial.print(" (");
+    Serial.print(daysOfWeek[currentTime.dayOfTheWeek()]);
+    Serial.print(") ");
+    if (currentTime.hour() < 10) Serial.print("0");
+    Serial.print(currentTime.hour(), DEC);
     Serial.print(":");
-    if (currentTime.getMinutes() < 10) Serial.print("0");
-    Serial.print(currentTime.getMinutes());
+    if (currentTime.minute() < 10) Serial.print("0");
+    Serial.print(currentTime.minute(), DEC);
     Serial.print(":");
-    if (currentTime.getSeconds() < 10) Serial.print("0");
-    Serial.print(currentTime.getSeconds());
+    if (currentTime.second() < 10) Serial.print("0");
+    Serial.print(currentTime.second(), DEC);
     Serial.println();
   }
 
@@ -138,23 +163,19 @@ void onTimeSyncReceived(unsigned long unixTimestamp) {
   Serial.print("Time sync received: ");
   Serial.println(unixTimestamp);
 
-  // Convert Unix timestamp to RTCTime
-  RTCTime newTime;
-  newTime.setUnixTime(unixTimestamp);
+  // Convert Unix timestamp to DateTime and set RTC time
+  DateTime newTime(unixTimestamp);
+  rtc.adjust(newTime);
 
-  // Set RTC time
-  RTC.setTime(newTime);
-
-  Serial.println("Arduino RTC synchronized!");
+  Serial.println("ESP32 RTC synchronized!");
 }
 
 // Callback function called when web client requests current ESP32 time
 void onTimeRequested() {
   // Get current RTC time and send to web in human readable format
-  RTCTime currentTime;
-  RTC.getTime(currentTime);
+  DateTime currentTime = rtc.now();
 
-  webRTCPage.sendTimeToWeb(currentTime.getYear(), Month2int(currentTime.getMonth()),
-                           currentTime.getDayOfMonth(), currentTime.getHour(),
-                           currentTime.getMinutes(), currentTime.getSeconds());
+  webRTCPage.sendTimeToWeb(currentTime.year(), currentTime.month(),
+                           currentTime.day(), currentTime.hour(),
+                           currentTime.minute(), currentTime.second());
 }
